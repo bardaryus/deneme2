@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toxic Manager v2 - The Open Office</title>
+    <!-- Import Three.js -->
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.150.1/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.150.1/examples/jsm/"
+        }
+      }
+    </script>
+    <style>
+        /* --- BASE & UTILITIES --- */
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #050505;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+            color: white;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* --- MENUS --- */
+        .menu-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(5, 5, 8, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .menu-overlay h1 {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            letter-spacing: 5px;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+        }
+
+        .menu-body {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 300px;
+        }
+
+        .menu-btn {
+            padding: 15px;
+            background-color: transparent;
+            border: 1px solid #555;
+            color: #ccc;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .menu-btn:hover {
+            background-color: #eee;
+            color: #000;
+            border-color: #eee;
+        }
+
+        .menu-info {
+            margin-top: 50px;
+            color: #666;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+
+        /* --- HUD & IN-GAME UI --- */
+        #hud-container {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .objective-box {
+            background: rgba(20, 20, 25, 0.8);
+            border-left: 4px solid #fff;
+            padding: 15px 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+        }
+
+        .objective-box h3 {
+            margin: 0 0 5px 0;
+            font-size: 0.9rem;
+            color: #888;
+            text-transform: uppercase;
+        }
+
+        .objective-box p {
+            margin: 0;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 4px;
+            height: 4px;
+            background-color: rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 10;
+            transition: all 0.2s;
+        }
+
+        #crosshair.active {
+            width: 10px;
+            height: 10px;
+            background-color: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(0, 0, 0, 0.5);
+        }
+
+        #interaction-prompt {
+            position: absolute;
+            top: 55%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 1.1rem;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 10;
+            text-shadow: 1px 1px 4px black;
+        }
+
+        /* --- DIALOGUE --- */
+        #dialogue-overlay {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 70%;
+            max-width: 900px;
+            z-index: 50;
+        }
+
+        .dialogue-box {
+            background-color: rgba(15, 15, 18, 0.95);
+            border: 1px solid #333;
+            border-top: 3px solid #555;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.9);
+        }
+
+        #dialogue-speaker {
+            font-weight: bold;
+            color: #aaa;
+            margin-bottom: 5px;
+            font-size: 1.1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        #dialogue-text {
+            font-size: 1.4rem;
+            margin-top: 0;
+            margin-bottom: 30px;
+            font-style: italic;
+            color: #eee;
+        }
+
+        .dialogue-options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .dialogue-btn {
+            padding: 15px 20px;
+            background-color: #1a1a1f;
+            border: 1px solid #444;
+            color: #ccc;
+            font-size: 1.1rem;
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.2s;
+        }
+
+        .good-btn:hover {
+            background-color: #2a3b2e;
+            color: white;
+            border-color: #4a6b52;
+        }
+
+        .bad-btn {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        /* Glitch animation for bad button */
+        @keyframes glitch-anim {
+            0% {
+                transform: translate(0)
+            }
+
+            20% {
+                transform: translate(-2px, 2px)
+            }
+
+            40% {
+                transform: translate(-2px, -2px)
+            }
+
+            60% {
+                transform: translate(2px, 2px)
+            }
+
+            80% {
+                transform: translate(2px, -2px)
+            }
+
+            100% {
+                transform: translate(0)
+            }
+        }
+
+        .glitch-active {
+            animation: glitch-anim 0.2s infinite;
+            background-color: #4a1a1a !important;
+            color: #ffaaaa !important;
+            border-color: #ff0000 !important;
+        }
+
+        /* --- ENDING --- */
+        #ending-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: black;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+        }
+
+        #ending-text {
+            color: white;
+            font-size: 3rem;
+            opacity: 0;
+            transition: opacity 4s ease-in;
+            font-family: 'Times New Roman', serif;
+            letter-spacing: 4px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Main Menu -->
+    <div id="main-menu" class="menu-overlay">
+        <h1>YÖNETİCİ</h1>
+        <div class="menu-body">
+            <button id="btn-start" class="menu-btn">Oyuna Başla</button>
+            <button id="btn-settings" class="menu-btn">Ayarlar</button>
+            <button id="btn-credits" class="menu-btn">Yapımcı</button>
+        </div>
+        <div class="menu-info">Karanlık ofis simülasyonu. Kulaklık tavsiye edilir.</div>
+    </div>
+
+    <!-- Pause Menu -->
+    <div id="pause-menu" class="menu-overlay hidden">
+        <h1>DURAKLATILDI</h1>
+        <div class="menu-body">
+            <button id="btn-resume" class="menu-btn">Devam Et</button>
+            <button id="btn-quit" class="menu-btn">Ana Menü</button>
+        </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud-container" class="hidden">
+        <div class="objective-box">
+            <h3>Mevcut Görev</h3>
+            <p id="objective-text">Odanı İncele</p>
+        </div>
+    </div>
+
+    <div id="crosshair" class="hidden"></div>
+    <div id="interaction-prompt" class="hidden">[E] Etkileşime Gir</div>
+
+    <!-- Dialogue -->
+    <div id="dialogue-overlay" class="hidden">
+        <div class="dialogue-box">
+            <div id="dialogue-speaker">Çalışan</div>
+            <p id="dialogue-text">"..."</p>
+            <div class="dialogue-options">
+                <button id="btn-bad" class="dialogue-btn bad-btn">Kötü Seçenek</button>
+                <button id="btn-good" class="dialogue-btn good-btn">İyi Seçenek</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ending -->
+    <div id="ending-screen" class="hidden">
+        <h1 id="ending-text">Tüm doğru seçimleri yaptın.<br>Ama doğru olanı asla yapmadın.</h1>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+        const texLoader = new THREE.TextureLoader();
+        const woodTex = texLoader.load('desk_wood.png');
+        woodTex.wrapS = THREE.RepeatWrapping; woodTex.wrapT = THREE.RepeatWrapping;
+        const screenTex = texLoader.load('pc_screen.png');
+
+        // ==========================================
+        // AUDIO MANAGER
+        // ==========================================
+        class AudioManager {
+            constructor() {
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.connect(this.ctx.destination);
+                this.ambientOscillators = [];
+                this.isStepping = false;
+                this.lastStepTime = 0;
+            }
+
+            init() {
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+            }
+
+            startAmbient() {
+                const freqs = [50, 55, 60, 120];
+                freqs.forEach(f => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = f;
+                    gain.gain.value = 0.02;
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start();
+                    this.ambientOscillators.push({ osc, gain });
+                });
+            }
+
+            updateAmbient(toxicity) {
+                this.ambientOscillators.forEach((node, i) => {
+                    if (i === 1) node.osc.frequency.setTargetAtTime(55 + (toxicity * 15), this.ctx.currentTime, 2);
+                    node.gain.gain.setTargetAtTime(0.02 + (toxicity * 0.05), this.ctx.currentTime, 2);
+                });
+            }
+
+            playFootstep() {
+                const now = this.ctx.currentTime;
+                if (now - this.lastStepTime < 0.4) return;
+                this.lastStepTime = now;
+
+                const bufferSize = this.ctx.sampleRate * 0.1;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                const noiseSource = this.ctx.createBufferSource();
+                noiseSource.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 400;
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+
+                noiseSource.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.masterGain);
+
+                noiseSource.start(now);
+            }
+
+            playErrorBeep() {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(80, now + 0.1);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.1);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            }
+
+            playChairFall() {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(100, now);
+                osc.frequency.exponentialRampToValueAtTime(10, now + 0.5);
+
+                gain.gain.setValueAtTime(1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+
+                osc.start(now);
+                osc.stop(now + 0.5);
+            }
+        }
+        const audioManager = new AudioManager();
+
+        // ==========================================
+        // GAME STATE
+        // ==========================================
+        let camera, scene, renderer, controls;
+        let prevTime = performance.now();
+        const velocity = new THREE.Vector3();
+        const direction = new THREE.Vector3();
+
+        let moveF = false, moveB = false, moveL = false, moveR = false;
+        let isPaused = false;
+        let inMenu = true;
+        let isOpeningDialogue = false;
+        let isMovingFloor = false;
+        let currentFloor = 0;
+        const upperFloorGroup = new THREE.Group();
+
+        const raycaster = new THREE.Raycaster();
+        const centerV = new THREE.Vector2(0, 0);
+        let interactables = [];
+        let currentTarget = null;
+        const colliders = [];
+        const updatables = [];
+        const clockHands = [];
+
+        let currentTaskIndex = 0;
+        let environmentalToxicity = 0;
+        let ambientLights = [];
+
+        const tasks = [
+            { id: 'start', desc: "Odandan çık ve ofise göz at.", type: 'location', target: 'door_main' },
+            { id: 'coffee', desc: "Mutfaktaki otomatı kullan.", type: 'interact', target: 'vending_machine', dialogue: { speaker: "İçecek Otomatı", text: "Makine bozuk. Parayı yuttu.", good: "Umrumda değil, yeni kahve alacağım.", bad: "Tekme At" } },
+            { id: 'talk_ali', desc: "Açık ofiste çalışan Ali'den raporu iste.", type: 'interact', target: 'npc_ali', dialogue: { speaker: "Ali", text: "Raporu bitiremedim, dün gece hastanedeydim.", good: "Geçmiş olsun, yarın halledersin.", bad: "Bahaneler ilgilendirmiyor, bugün bitecek." } },
+            { id: 'talk_ayse', desc: "Toplantı odasında Ayşe'yi bul.", type: 'interact', target: 'npc_ayse', dialogue: { speaker: "Ayşe", text: "Proje bütçesi tükendi. İlerleyemiyoruz.", good: "Sorun değil, ben çözerim.", bad: "Sizi bunun için mi işe aldım!" } },
+            { id: 'finish', desc: "Mesai bitti. Odan daki bilgisayarına dön ve sistemi kapat.", type: 'interact', target: 'manager_pc', dialogue: null }
+        ];
+
+        // UI DOM
+        const uiMainMenu = document.getElementById('main-menu');
+        const uiPauseMenu = document.getElementById('pause-menu');
+        const uiHud = document.getElementById('hud-container');
+        const uiCrosshair = document.getElementById('crosshair');
+        const uiPrompt = document.getElementById('interaction-prompt');
+        const uiDialogue = document.getElementById('dialogue-overlay');
+        const uiobjText = document.getElementById('objective-text');
+
+        document.getElementById('btn-start').addEventListener('click', startGame);
+        document.getElementById('btn-resume').addEventListener('click', resumeGame);
+        document.getElementById('btn-settings').addEventListener('click', () => alert("Ayarlar menüsü yapım aşamasında. Ses %100, Grafikler: Gerçekçi."));
+        document.getElementById('btn-credits').addEventListener('click', () => alert("Yapımcı: Antigravity AI \nOyun Motoru: Three.js\nModeler: Low Poly Office"));
+
+        initThree();
+        animate();
+
+        function initThree() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x7a8a96);
+            scene.fog = new THREE.Fog(0x7a8a96, 25, 85);
+
+            camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 1.6, 0); // Start in Manager Office
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.body.appendChild(renderer.domElement);
+
+            controls = new PointerLockControls(camera, document.body);
+
+            controls.addEventListener('lock', () => {
+                isPaused = false;
+                if (!inMenu && uiDialogue.classList.contains('hidden')) {
+                    uiPauseMenu.classList.add('hidden');
+                    uiCrosshair.classList.remove('hidden');
+                }
+            });
+
+            controls.addEventListener('unlock', () => {
+                // Always reset movement so character doesn't freeze on re-lock
+                moveF = false; moveB = false; moveL = false; moveR = false;
+                velocity.set(0, 0, 0);
+                prevTime = performance.now();
+                // Only show pause menu if NOT opening dialogue and NOT in ending
+                if (!isOpeningDialogue && !inMenu && uiDialogue.classList.contains('hidden') && document.getElementById('ending-screen').classList.contains('hidden')) {
+                    isPaused = true;
+                    uiPauseMenu.classList.remove('hidden');
+                    uiCrosshair.classList.add('hidden');
+                }
+            });
+
+            scene.add(controls.getObject());
+
+            document.addEventListener('keydown', (e) => {
+                if (inMenu || isPaused || !uiDialogue.classList.contains('hidden')) return;
+                switch (e.code) {
+                    case 'KeyW': moveF = true; break;
+                    case 'KeyS': moveB = true; break;
+                    case 'KeyA': moveL = true; break;
+                    case 'KeyD': moveR = true; break;
+                    case 'KeyE': TryInteract(); break;
+                }
+            });
+            document.addEventListener('keyup', (e) => {
+                switch (e.code) {
+                    case 'KeyW': moveF = false; break;
+                    case 'KeyS': moveB = false; break;
+                    case 'KeyA': moveL = false; break;
+                    case 'KeyD': moveR = false; break;
+                }
+            });
+
+            const btnBad = document.getElementById('btn-bad');
+            const btnGood = document.getElementById('btn-good');
+
+            btnBad.addEventListener('click', () => {
+                audioManager.playErrorBeep();
+                btnBad.classList.add('glitch-active');
+                setTimeout(() => btnBad.classList.remove('glitch-active'), 200);
+            });
+
+            btnGood.addEventListener('click', () => {
+                completeCurrentTask();
+            });
+
+            buildArchitecture();
+            buildLighting();
+            buildProps();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        // ==========================================
+        // COLLISION & MAP BUILDING
+        // ==========================================
+        function addCollider(w, h, d, x, y, z) {
+            const box = new THREE.Box3();
+            box.setFromCenterAndSize(new THREE.Vector3(x, y, z), new THREE.Vector3(w, h, d));
+            colliders.push(box);
+        }
+
+        function checkCollision(pos, radius) {
+            const pBox = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(pos.x, 1, pos.z), new THREE.Vector3(radius * 2, 2, radius * 2));
+            for (let i = 0; i < colliders.length; i++) {
+                if (pBox.intersectsBox(colliders[i])) return true;
+            }
+            return false;
+        }
+
+        function addWall(w, d, x, z, makeCollider = true, isGlass = false) {
+            let mat;
+            if (isGlass) {
+                mat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, transparent: true, opacity: 0.2, roughness: 0.1, metalness: 0.8 });
+            } else {
+                mat = new THREE.MeshStandardMaterial({ color: 0xbbbbbb, roughness: 0.9 });
+            }
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 4, d), mat);
+            wall.position.set(x, 2, z);
+            wall.receiveShadow = true;
+            wall.castShadow = true;
+            scene.add(wall);
+
+            if (makeCollider) {
+                addCollider(w, 4, d, x, 2, z);
+            }
+            return wall;
+        }
+
+        function createDoor(w, h, d, x, y, z, id, pivotX, pivotZ) {
+            const doorGrp = new THREE.Group();
+            doorGrp.position.set(pivotX, y, pivotZ);
+
+            const door = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.8 }));
+            door.position.set(x - pivotX, 0, z - pivotZ);
+            door.castShadow = true;
+            doorGrp.add(door);
+
+            door.userData = { id: id, isDoor: true, state: 'closed' };
+            interactables.push(door);
+
+            const colliderBox = new THREE.Box3();
+            doorGrp.userData = {
+                doorMesh: door,
+                updateCollider: function () {
+                    // Use world-space bounding box so it follows door rotation correctly
+                    door.updateWorldMatrix(true, false);
+                    colliderBox.setFromObject(door, true);
+                }
+            };
+            doorGrp.userData.updateCollider();
+            colliders.push(colliderBox);
+            updatables.push(doorGrp);
+
+            scene.add(doorGrp);
+            return doorGrp;
+        }
+
+        function createFluorescentPanel(x, z, swId) {
+            const light = new THREE.PointLight(0xfff0dd, 0.35, 18);
+            light.position.set(x, 3.5, z);
+            scene.add(light);
+
+            const panel = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            panel.position.set(x, 3.95, z);
+            scene.add(panel);
+
+            if (swId) {
+                light.userData = { roomSwitch: swId };
+                panel.userData = { roomSwitch: swId };
+            } else {
+                ambientLights.push(light);
+            }
+        }
+
+        function buildLighting() {
+            // Balanced ambient — bright but not washed out
+            const hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 0.45);
+            scene.add(hemi);
+            ambientLights.push(hemi);
+
+            // Directional sunlight from windows — softer
+            const sun = new THREE.DirectionalLight(0xfffbf0, 0.55);
+            sun.position.set(-30, 20, 10);
+            sun.castShadow = true;
+            sun.shadow.camera.top = 60;
+            sun.shadow.camera.bottom = -60;
+            sun.shadow.camera.left = -60;
+            sun.shadow.camera.right = 60;
+            sun.shadow.mapSize.width = 2048;
+            sun.shadow.mapSize.height = 2048;
+            scene.add(sun);
+
+            // Grid of ceiling fluorescent panels across open office
+            for (let x of [-20, -10, 0, 10, 20]) {
+                for (let z of [10, 20, 30, 40, 50]) {
+                    createFluorescentPanel(x, z, null);
+                }
+            }
+
+            createFluorescentPanel(0, -3, 'switch_manager');
+            createFluorescentPanel(17.5, -3, 'switch_meeting1');
+            createFluorescentPanel(-12.5, -3, 'switch_kitchen');
+        }
+
+        function buildArchitecture() {
+            // --- FLOOR: Medium gray carpet with visible texture ---
+            const floorMat = new THREE.MeshStandardMaterial({ color: 0x5a5f66, roughness: 0.97 });
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.set(0, 0, 20);
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // --- CEILING: Light gray (not pure white to avoid overexposure) ---
+            const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(100, 100),
+                new THREE.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 1.0 }));
+            ceiling.position.set(0, 4, 20);
+            ceiling.rotation.x = Math.PI / 2;
+            scene.add(ceiling);
+
+            // --- Ceiling structural grid beams (darker for contrast) ---
+            const beamMat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, roughness: 0.8 });
+            for (let z = 5; z <= 60; z += 10) {
+                const beam = new THREE.Mesh(new THREE.BoxGeometry(84, 0.18, 0.3), beamMat);
+                beam.position.set(0, 3.92, z);
+                scene.add(beam);
+            }
+            for (let x = -38; x <= 38; x += 10) {
+                const beam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 86), beamMat);
+                beam.position.set(x, 3.92, 21);
+                scene.add(beam);
+            }
+
+            // --- EXTERIOR WALLS: White ---
+            addWall(80, 1, 0, -20);
+            addWall(80, 1, 0, 62);
+            addWall(1, 82, -40, 21);
+            addWall(1, 82, 40, 21);
+
+            // --- WINDOWS: Large glass panels, left wall ---
+            const winMat = new THREE.MeshStandardMaterial({ color: 0x87ceeb, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.4 });
+            const frmMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.7 });
+            for (let z = 5; z <= 55; z += 10) {
+                const win = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.6, 7.5), winMat);
+                win.position.set(-39.5, 2.3, z); scene.add(win);
+                const sill = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 7.8), frmMat);
+                sill.position.set(-39.5, 1.0, z); scene.add(sill);
+            }
+            // Right wall accent windows
+            for (let z = 10; z <= 55; z += 15) {
+                const win = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.4, 10), winMat);
+                win.position.set(39.5, 2.2, z); scene.add(win);
+            }
+
+            // --- MANAGER OFFICE: Glass-walled ---
+            addWall(1, 15, -5, -2.5, true, true);
+            addWall(1, 15, 5, -2.5, true, true);
+            addWall(10, 1, 0, -10);
+            addWall(4, 1, -3, 5, true, true);
+            addWall(4, 1, 3, 5, true, true);
+            createDoor(2, 4, 0.2, 0, 2, 5, 'door_main', -1, 5);
+
+            // --- KITCHEN ---
+            addWall(15, 1, -12.5, -10);
+            addWall(1, 15, -20, -2.5);
+            addWall(11, 1, -14.5, 5);
+            createDoor(4, 4, 0.2, -7, 2, 5, 'door_kitchen', -9, 5);
+
+            // --- MEETING ROOM: glass-fronted ---
+            addWall(15, 1, 17.5, -10);
+            addWall(1, 15, 25, -2.5);
+            addWall(1, 15, 10, -2.5, true, true);
+            addWall(11, 1, 19.5, 5);
+            createDoor(4, 4, 0.2, 12, 2, 5, 'door_meeting1', 10, 5);
+
+            // --- LIGHT SWITCHES ---
+            createLightSwitch(2, 2, 4.8, 'switch_manager');
+            createLightSwitch(14, 2, 4.8, 'switch_meeting1');
+            createLightSwitch(-8.5, 2, 4.8, 'switch_kitchen');
+        }
+
+        function createLightSwitch(x, y, z, id) {
+            const switchGeo = new THREE.BoxGeometry(0.2, 0.4, 0.1);
+            const switchMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const lswitch = new THREE.Mesh(switchGeo, switchMat);
+            lswitch.position.set(x, y, z);
+            lswitch.userData = { id: id, isSwitch: true, state: true };
+            interactables.push(lswitch);
+            scene.add(lswitch);
+        }
+
+        function createDetailedDesk(x, z, isManager) {
+            const grp = new THREE.Group();
+            grp.position.set(x, 0, z);
+
+            const wood = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.3, color: isManager ? 0x664422 : 0xffffff });
+            const top = new THREE.Mesh(new THREE.BoxGeometry(3, 0.1, 1.5), wood);
+            top.position.y = 1;
+            top.castShadow = true;
+            grp.add(top);
+
+            const legMat = new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.8, roughness: 0.2 });
+            const legGeo = new THREE.BoxGeometry(0.1, 1, 0.1);
+            [[-1.4, -0.6], [1.4, -0.6], [-1.4, 0.6], [1.4, 0.6]].forEach(pos => {
+                const leg = new THREE.Mesh(legGeo, legMat);
+                leg.position.set(pos[0], 0.5, pos[1]);
+                leg.castShadow = true;
+                grp.add(leg);
+            });
+
+            const pcMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a });
+            const screenM = new THREE.MeshBasicMaterial({ map: screenTex });
+            // Materials: +x, -x, +y, -y, +z (front display), -z (back)
+            const mon = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.7, 0.05), [pcMat, pcMat, pcMat, pcMat, screenM, pcMat]);
+            mon.position.set(0, 1.4, -0.4);
+            grp.add(mon);
+
+            const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.1, 0.3), pcMat);
+            stand.position.set(0, 1.15, -0.4);
+            grp.add(stand);
+
+            const baseCase = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.8, 1), pcMat);
+            baseCase.position.set(1.2, 0.4, 0);
+            grp.add(baseCase);
+
+            const led = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: 0x00ff00 }));
+            led.position.set(1.2, 0.7, 0.51);
+            grp.add(led);
+
+            const kb = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.02, 0.3), pcMat);
+            kb.position.set(0, 1.06, 0.2);
+            grp.add(kb);
+
+            const ms = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.15), pcMat);
+            ms.position.set(0.6, 1.065, 0.2);
+            grp.add(ms);
+
+            const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+            cup.position.set(-0.8, 1.11, 0.1);
+            grp.add(cup);
+
+            const chairGrp = new THREE.Group();
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.8), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+            seat.position.set(0, 0.6, 0.8);
+            seat.castShadow = true;
+            chairGrp.add(seat);
+
+            const back = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.1), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+            back.position.set(0, 1.05, 1.15);
+            back.castShadow = true;
+            chairGrp.add(back);
+
+            const basePole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6), legMat);
+            basePole.position.set(0, 0.3, 0.8);
+            chairGrp.add(basePole);
+
+            grp.add(chairGrp);
+
+            addCollider(3, 1, 1.5, x, 0.5, z);
+
+            if (isManager) {
+                mon.userData = { id: 'manager_pc' };
+                interactables.push(mon);
+            }
+
+            scene.add(grp);
+        }
+
+        function createCharacter(x, z, rotY, color, id) {
+            const charGrp = new THREE.Group();
+            charGrp.position.set(x, 0, z);
+            charGrp.rotation.y = rotY;
+
+            const skinColor = 0xe0ac69;
+            const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.5 });
+            const shirtMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.8 });
+            const pantsMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.9 });
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), skinMat);
+            head.position.set(0, 1.5, 0);
+            charGrp.add(head);
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.3), shirtMat);
+            torso.position.set(0, 0.95, 0);
+            charGrp.add(torso);
+
+            const armGeo = new THREE.BoxGeometry(0.15, 0.6, 0.15);
+            const armL = new THREE.Mesh(armGeo, shirtMat);
+            armL.position.set(-0.4, 1.0, 0.2);
+            armL.rotation.x = -Math.PI / 4;
+            charGrp.add(armL);
+
+            const armR = new THREE.Mesh(armGeo, shirtMat);
+            armR.position.set(0.4, 1.0, 0.2);
+            armR.rotation.x = -Math.PI / 4;
+            charGrp.add(armR);
+
+            // Legs Sitting
+            const thighGeo = new THREE.BoxGeometry(0.25, 0.6, 0.25);
+            const legL = new THREE.Mesh(thighGeo, pantsMat);
+            legL.position.set(-0.15, 0.65, 0.3);
+            legL.rotation.x = Math.PI / 2;
+            charGrp.add(legL);
+
+            const legR = new THREE.Mesh(thighGeo, pantsMat);
+            legR.position.set(0.15, 0.65, 0.3);
+            legR.rotation.x = Math.PI / 2;
+            charGrp.add(legR);
+
+            const calfGeo = new THREE.BoxGeometry(0.2, 0.6, 0.2);
+            const calfL = new THREE.Mesh(calfGeo, pantsMat);
+            calfL.position.set(-0.15, 0.3, 0.5);
+            charGrp.add(calfL);
+
+            const calfR = new THREE.Mesh(calfGeo, pantsMat);
+            calfR.position.set(0.15, 0.3, 0.5);
+            charGrp.add(calfR);
+
+            const hitbox = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), new THREE.MeshBasicMaterial({ visible: false }));
+            hitbox.position.y = 1;
+            if (id) {
+                hitbox.userData = { id: id };
+                interactables.push(hitbox);
+            }
+            charGrp.add(hitbox);
+
+            scene.add(charGrp);
+        }
+
+        function createKitchenProp(type, x, y, z) {
+            const grp = new THREE.Group();
+            grp.position.set(x, y, z);
+
+            if (type === 'turkish_coffee') {
+                const body = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.25, 12), new THREE.MeshStandardMaterial({ color: 0x333333 }));
+                body.position.set(0, 0.125, 0);
+                grp.add(body);
+                const base = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.3), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+                grp.add(base);
+                const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.12, 12), new THREE.MeshStandardMaterial({ color: 0xcc8833, metalness: 0.8, roughness: 0.2 }));
+                pot.position.set(0, 0.2, -0.05);
+                grp.add(pot);
+                const handle = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.2), new THREE.MeshStandardMaterial({ color: 0x000000 }));
+                handle.position.set(0, 0.24, -0.18);
+                grp.add(handle);
+            } else if (type === 'filter_coffee') {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.45, 0.25), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+                body.position.set(0, 0.225, 0);
+                grp.add(body);
+                const carafe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0x88ccff, transparent: true, opacity: 0.6 }));
+                carafe.position.set(0, 0.15, 0.08);
+                grp.add(carafe);
+                const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.1, 12), new THREE.MeshStandardMaterial({ color: 0x331a00 }));
+                liquid.position.set(0, 0.12, 0.08);
+                grp.add(liquid);
+            } else if (type === 'kettle') {
+                const body = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.24, 12), new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.8, roughness: 0.2 }));
+                body.position.set(0, 0.12, 0);
+                grp.add(body);
+                const handle = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 8, 12, Math.PI), new THREE.MeshStandardMaterial({ color: 0x333333 }));
+                handle.position.set(-0.1, 0.12, 0);
+                handle.rotation.z = Math.PI / 2;
+                grp.add(handle);
+            } else if (type === 'fridge') {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.2, 1.2), new THREE.MeshStandardMaterial({ color: 0xe0e0e0, metalness: 0.4, roughness: 0.3 }));
+                body.position.set(0, 1.6, 0);
+                grp.add(body);
+                const handle1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.6, 0.05), new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.9 }));
+                handle1.position.set(0.62, 2.2, 0.2);
+                grp.add(handle1);
+                const handle2 = handle1.clone();
+                handle2.position.set(0.62, 1.0, 0.2);
+                grp.add(handle2);
+            }
+            scene.add(grp);
+            return grp;
+        }
+
+        function buildStairs() {
+            const stairGrp = new THREE.Group();
+            const stepMat = new THREE.MeshStandardMaterial({ color: 0x777777, roughness: 0.8 });
+            const railMat = new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.6, roughness: 0.2 });
+
+            // Stairs from ground to second floor
+            // Positioning stairs at X:32-38, Z: -15 to -5
+            for (let i = 0; i < 16; i++) {
+                const step = new THREE.Mesh(new THREE.BoxGeometry(3, 0.25, 0.6), stepMat);
+                step.position.set(35, i * 0.25 + 0.125, -15 + i * 0.6);
+                scene.add(step);
+                addCollider(3, 0.25, 0.6, 35, i * 0.25 + 0.125, -15 + i * 0.6);
+            }
+
+            // Landing at top
+            const landing = new THREE.Mesh(new THREE.BoxGeometry(6, 0.2, 3), stepMat);
+            landing.position.set(34, 4, -4.5);
+            scene.add(landing);
+            addCollider(6, 0.2, 3, 34, 4, -4.5);
+
+            // Trigger Meshes for Floor Transition
+            const upTrigger = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 2), new THREE.MeshBasicMaterial({ visible: false }));
+            upTrigger.position.set(35, 1, -16);
+            upTrigger.userData = { id: 'trigger_stair_up', isTransition: true, targetFloor: 1 };
+            interactables.push(upTrigger);
+            scene.add(upTrigger);
+
+            const downTrigger = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 2), new THREE.MeshBasicMaterial({ visible: false }));
+            downTrigger.position.set(35, 5, -3);
+            downTrigger.userData = { id: 'trigger_stair_down', isTransition: true, targetFloor: 0 };
+            interactables.push(downTrigger);
+            scene.add(downTrigger);
+        }
+
+        function buildProps() {
+            // ── Materials ────────────────────────────────────────
+            const divMat = new THREE.MeshStandardMaterial({ color: 0xd0d4da, roughness: 0.9 });
+            const cabMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.6, metalness: 0.3 });
+            const plantPotMat = new THREE.MeshStandardMaterial({ color: 0x8b6340, roughness: 0.9 });
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x3aaa55, roughness: 0.8 });
+            const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+            const darkMat = new THREE.MeshStandardMaterial({ color: 0x222222 });
+
+            // Helper: desk-divider panel between two facing desks
+            function addDivider(x, z, rotY = 0) {
+                const panel = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.5, 0.06), divMat);
+                panel.position.set(x, 1.25, z);
+                panel.rotation.y = rotY;
+                scene.add(panel);
+            }
+
+            // Helper: corner/floor plant
+            function addPlant(x, z, h = 1.4) {
+                const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.35, 12), plantPotMat);
+                pot.position.set(x, 0.175, z);
+                scene.add(pot);
+                const foliage = new THREE.Mesh(new THREE.SphereGeometry(h * 0.38, 8, 8), leafMat);
+                foliage.position.set(x, h * 0.38 + 0.35, z);
+                scene.add(foliage);
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, h * 0.55), new THREE.MeshStandardMaterial({ color: 0x5a3a1a }));
+                stem.position.set(x, h * 0.28, z);
+                scene.add(stem);
+            }
+
+            // Helper: tall filing cabinet
+            function addCabinet(x, z, rotY = 0) {
+                const cab = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.4, 0.5), cabMat);
+                cab.position.set(x, 0.7, z);
+                cab.rotation.y = rotY;
+                cab.castShadow = true;
+                scene.add(cab);
+                addCollider(0.8, 1.4, 0.5, x, 0.7, z);
+                // Handle strip
+                const strip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.04), darkMat);
+                strip.position.set(x, 0.95, z + 0.26);
+                scene.add(strip);
+            }
+
+            // Helper: coloured accent stripe LOW SHELF under desk
+            function addLowShelf(x, z) {
+                const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.3, 0.4), cabMat);
+                shelf.position.set(x, 0.15, z);
+                scene.add(shelf);
+            }
+
+            // ── WALL CLOCK ────────────────────────────────────────
+            const clock = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.08, 32), whiteMat);
+            clock.rotation.x = Math.PI / 2;
+            clock.position.set(0, 3.3, 5.1);
+            scene.add(clock);
+            const clockRim = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.04, 8, 32), darkMat);
+            clockRim.position.set(0, 3.3, 5.14);
+            scene.add(clockRim);
+            const hand = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.5, 0.05), darkMat);
+            hand.position.set(0, 3.3, 5.17);
+            clockHands.push(hand);
+            scene.add(hand);
+
+            // ── MANAGER DESK ──────────────────────────────────────
+            createDetailedDesk(0, -5, true);
+            addPlant(-4.5, -8.5, 1.6);
+            addPlant(4.5, -8.5, 1.6);
+            // Personal bookshelf on back wall
+            const bshelf = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 0.3), new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 0.8 }));
+            bshelf.position.set(0, 1, -9.8);
+            scene.add(bshelf);
+
+            // ── OPEN OFFICE: 3 ROW × 4 DESK CLUSTERS ─────────────
+            // Each cluster: two desks facing each other with a divider panel
+            const shirtColors = [0x2255cc, 0xcc3322, 0x228844, 0xaa55bb, 0xddaa22, 0x224488, 0x993322, 0x337766];
+            let colorIdx = 0;
+            const deskRows = [
+                { zStart: 12, count: 4, xPositions: [-25, -15, -5, 5] },
+                { zStart: 22, count: 4, xPositions: [-25, -15, -5, 5] },
+                { zStart: 32, count: 4, xPositions: [-25, -15, -5, 5] },
+                { zStart: 42, count: 4, xPositions: [-25, -15, -5, 5] },
+                { zStart: 12, count: 3, xPositions: [15, 25, 35] },
+                { zStart: 22, count: 3, xPositions: [15, 25, 35] },
+                { zStart: 32, count: 3, xPositions: [15, 25, 35] },
+                { zStart: 42, count: 3, xPositions: [15, 25, 35] },
+            ];
+
+            deskRows.forEach(row => {
+                row.xPositions.forEach(x => {
+                    // Pair: front desk faces back (divider between)
+                    const zA = row.zStart;
+                    const zB = row.zStart + 2;
+                    createDetailedDesk(x, zA, false);
+                    createDetailedDesk(x, zB, false);
+                    // Divider panel between them
+                    addDivider(x, zA + 1);
+                    // Low shelf
+                    addLowShelf(x - 1.0, zA - 0.4);
+
+                    // Characters (named NPCs on specific desks)
+                    let idA = null, idB = null;
+                    if (x === -15 && row.zStart === 22) idA = 'npc_ali';
+                    const c1 = shirtColors[colorIdx % shirtColors.length]; colorIdx++;
+                    const c2 = shirtColors[colorIdx % shirtColors.length]; colorIdx++;
+                    createCharacter(x, zA + 0.8, Math.PI, c1, idA);
+                    createCharacter(x, zB + 0.8, 0, c2, idB);
+                });
+            });
+
+            // ── FILING CABINET ROWS ────────────────────────────────
+            // Along back wall
+            for (let x = -35; x <= 35; x += 2.5) {
+                addCabinet(x, -19, 0);
+            }
+            // Side runs on right wall
+            for (let z = 10; z <= 55; z += 3) {
+                addCabinet(38.5, z, Math.PI / 2);
+            }
+
+            // ── CORNER PLANTS ─────────────────────────────────────
+            addPlant(-38, 8, 1.8);
+            addPlant(38, 8, 1.8);
+            addPlant(-38, 58, 1.6);
+            addPlant(38, 58, 1.6);
+            addPlant(-38, 35, 1.5);
+            addPlant(38, 35, 1.4);
+            addPlant(7, 58, 1.3);
+            addPlant(-7, 58, 1.3);
+
+            // ── WHITEBOARD along back wall ────────────────────────
+            const wb = new THREE.Mesh(new THREE.BoxGeometry(5, 1.8, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0xfafff8, roughness: 0.5 }));
+            wb.position.set(-20, 2.2, -19.5);
+            scene.add(wb);
+            const wbFrame = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.0, 0.04),
+                new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.7 }));
+            wbFrame.position.set(-20, 2.2, -19.45);
+            scene.add(wbFrame);
+
+            // ── MEETING ROOM: conference table + chairs + TV ──────
+            const confTable = new THREE.Mesh(new THREE.BoxGeometry(9, 0.08, 4),
+                new THREE.MeshStandardMaterial({ color: 0xf5f5f0, roughness: 0.2, metalness: 0.1 }));
+            confTable.position.set(17.5, 1.0, -2.5);
+            scene.add(confTable);
+            addCollider(9, 1, 4, 17.5, 0.5, -2.5);
+            // Table legs
+            [[13.5, -4.3], [13.5, -0.7], [21.5, -4.3], [21.5, -0.7]].forEach(([x, z]) => {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.0, 0.08),
+                    new THREE.MeshStandardMaterial({ color: 0xaaaaaa, metalness: 0.8 }));
+                leg.position.set(x, 0.5, z);
+                scene.add(leg);
+            });
+            // TV / projector screen on wall
+            const tv = new THREE.Mesh(new THREE.BoxGeometry(5, 2.8, 0.12),
+                new THREE.MeshStandardMaterial({ color: 0x111111 }));
+            tv.position.set(17.5, 2.5, -9.8);
+            scene.add(tv);
+            // TV screen glow
+            const tvScreen = new THREE.Mesh(new THREE.BoxGeometry(4.7, 2.5, 0.02),
+                new THREE.MeshBasicMaterial({ color: 0x1a3a6a }));
+            tvScreen.position.set(17.5, 2.5, -9.72);
+            scene.add(tvScreen);
+            // Meeting room chairs
+            createCharacter(17.5, -0.5, Math.PI, 0xee4499, 'npc_ayse');
+            for (let seatX of [13.5, 15.5, 17.5, 19.5, 21.5]) {
+                createCharacter(seatX, -4.6, 0, shirtColors[colorIdx++ % shirtColors.length], null);
+            }
+
+            // ── KITCHEN room ─────────────────────────────────────
+            // Counter along back wall
+            const counter = new THREE.Mesh(new THREE.BoxGeometry(12, 1, 0.6),
+                new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.3 }));
+            counter.position.set(-12.5, 0.5, -9.7);
+            scene.add(counter);
+            addCollider(12, 1, 0.6, -12.5, 0.5, -9.7);
+            // Counter top
+            const ctop = new THREE.Mesh(new THREE.BoxGeometry(12.1, 0.05, 0.7),
+                new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.1, metalness: 0.6 }));
+            ctop.position.set(-12.5, 1.04, -9.7);
+            scene.add(ctop);
+            // Sink
+            const sink = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.4),
+                new THREE.MeshStandardMaterial({ color: 0xaaaaaa, metalness: 0.9, roughness: 0.1 }));
+            sink.position.set(-10, 1.07, -9.7);
+            scene.add(sink);
+
+            // Detailed Kitchen Props
+            createKitchenProp('turkish_coffee', -14, 1.05, -9.6);
+            createKitchenProp('filter_coffee', -12, 1.05, -9.6);
+            createKitchenProp('kettle', -8, 1.05, -9.6);
+            createKitchenProp('fridge', -19, 0, -8.5);
+
+            // Vending machine
+            const vm = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3, 0.9),
+                new THREE.MeshStandardMaterial({ color: 0xcc2200 }));
+            vm.position.set(-18.5, 1.5, -5);
+            vm.userData = { id: 'vending_machine' };
+            interactables.push(vm);
+            scene.add(vm);
+            addCollider(1.2, 3, 0.9, -18.5, 1.5, -5);
+
+            // Kitchen table and chairs
+            const kitTable = new THREE.Mesh(new THREE.BoxGeometry(4, 1, 2), new THREE.MeshStandardMaterial({ color: 0x555555 }));
+            kitTable.position.set(-10, 0.5, -5);
+            scene.add(kitTable);
+            addCollider(4, 1, 2, -10, 0.5, -5);
+
+            // ── STAIRS ──────────────────────────────────────────
+            buildStairs();
+
+            // ── SECOND FLOOR ─────────────────────────────────────
+            buildSecondFloor();
+        }
+
+        function buildSecondFloor() {
+            scene.add(upperFloorGroup);
+            upperFloorGroup.position.y = 4;
+
+            // --- FLOOR ---
+            const floorMat = new THREE.MeshStandardMaterial({ color: 0x5a5f66, roughness: 1.0 });
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.set(0, 0, 20);
+            upperFloorGroup.add(floor);
+
+            // --- CEILING ---
+            const ceil = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: 0xd8d8d8 }));
+            ceil.position.set(0, 4, 20);
+            ceil.rotation.x = Math.PI / 2;
+            upperFloorGroup.add(ceil);
+
+            // Exterior Walls
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0xbbbbbb });
+            const backW = new THREE.Mesh(new THREE.BoxGeometry(80, 4, 1), wallMat);
+            backW.position.set(0, 2, -20);
+            upperFloorGroup.add(backW);
+            const frontW = new THREE.Mesh(new THREE.BoxGeometry(80, 4, 1), wallMat);
+            frontW.position.set(0, 2, 60);
+            upperFloorGroup.add(frontW);
+
+            // Rooms Layout
+            // 1. Men's Restroom (X: -35 to -25, Z: 0 to 10)
+            addWall_Upper(1, 10, -25, 5);
+            addWall_Upper(10, 1, -30, 10);
+            addDoor_Upper(0, -28, 10, 'door_restroom_m', -28, 10);
+            // Stalls
+            for (let x = -34; x < -26; x += 3) {
+                const stall = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3, 2), new THREE.MeshStandardMaterial({ color: 0xcccccc }));
+                stall.position.set(x, 1.5, 9);
+                upperFloorGroup.add(stall);
+            }
+            // Sinks
+            const sink = new THREE.Mesh(new THREE.BoxGeometry(2, 0.4, 0.6), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+            sink.position.set(-30, 1, 1);
+            upperFloorGroup.add(sink);
+
+            // 2. Women's Restroom (X: -25 to -15, Z: 0 to 10)
+            addWall_Upper(1, 10, -15, 5);
+            addWall_Upper(10, 1, -20, 10);
+            addDoor_Upper(0, -18, 10, 'door_restroom_f', -18, 10);
+            const sinkW = sink.clone(); sinkW.position.set(-20, 1, 1); upperFloorGroup.add(sinkW);
+
+            // 3. Manager Office A (X: 10 to 20, Z: 0 to 10)
+            addWall_Upper(1, 10, 10, 5, true); // glass
+            addWall_Upper(10, 1, 15, 10, true); // glass
+            addDoor_Upper(0, 12, 10, 'door_mgr_a', 12, 10);
+            // Executive Desk
+            const eDesk = new THREE.Mesh(new THREE.BoxGeometry(3, 0.1, 1.5), new THREE.MeshStandardMaterial({ color: 0x4a3628 }));
+            eDesk.position.set(15, 1, 5);
+            upperFloorGroup.add(eDesk);
+            addCollider(3, 1, 1.5, 15, 5, 5);
+
+            // Specialist Room (Large) (X: -10 to 30, Z: 15 to 55)
+            addWall_Upper(1, 30, 0, 25);
+            addWall_Upper(30, 1, 15, 40);
+            // Desks in Specialist Room
+            for (let z = 20; z < 35; z += 5) {
+                const desk = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 1), new THREE.MeshStandardMaterial({ color: 0x777777 }));
+                desk.position.set(10, 0.5, z);
+                upperFloorGroup.add(desk);
+                addCollider(2, 1, 1, 10, 4.5, z);
+                createCharacter(10, 4.8 + z, 0, 0x4488ff, null);
+            }
+
+            // Lighting for upper floor
+            const light = new THREE.PointLight(0xffffff, 0.4, 50);
+            light.position.set(0, 3, 20);
+            upperFloorGroup.add(light);
+        }
+
+        function addWall_Upper(w, d, x, z, isGlass = false) {
+            let mat;
+            if (isGlass) mat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, transparent: true, opacity: 0.2, roughness: 0.1, metalness: 0.8 });
+            else mat = new THREE.MeshStandardMaterial({ color: 0xbbbbbb, roughness: 0.9 });
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 4, d), mat);
+            wall.position.set(x, 2, z);
+            upperFloorGroup.add(wall);
+            addCollider(w, 4, d, x, 6, z); // 4 (base) + 2 (height middle)
+        }
+
+        function addDoor_Upper(rot, x, z, id, px, pz) {
+            const doorGrp = createDoor(2, 4, 0.2, x, 6, z, id, px, pz + 4);
+        }
+
+        function floorTransition(targetFloor) {
+            if (isMovingFloor) return;
+            isMovingFloor = true;
+            currentFloor = targetFloor;
+            const targetY = (targetFloor === 1) ? 5.6 : 1.6;
+
+            new Promise(resolve => {
+                const startY = camera.position.y;
+                const startTime = performance.now();
+                const duration = 1000;
+
+                function anim() {
+                    const now = performance.now();
+                    const p = Math.min(1, (now - startTime) / duration);
+                    camera.position.y = startY + (targetY - startY) * p;
+                    controls.getObject().position.y = camera.position.y;
+
+                    if (p < 1) requestAnimationFrame(anim);
+                    else resolve();
+                }
+                anim();
+            }).then(() => {
+                isMovingFloor = false;
+                prevTime = performance.now();
+            });
+        }
+        function startGame() {
+            audioManager.init();
+            audioManager.startAmbient();
+            uiMainMenu.classList.add('hidden');
+            uiHud.classList.remove('hidden');
+            uiCrosshair.classList.remove('hidden');
+            inMenu = false;
+            updateHUD();
+            setTimeout(() => { controls.lock(); }, 100);
+        }
+
+        function resumeGame() {
+            uiPauseMenu.classList.add('hidden');
+            uiCrosshair.classList.remove('hidden');
+            setTimeout(() => { controls.lock(); }, 100);
+        }
+
+        function updateHUD() {
+            if (currentTaskIndex < tasks.length) {
+                uiobjText.innerText = tasks[currentTaskIndex].desc;
+            } else {
+                uiHud.classList.add('hidden');
+            }
+        }
+
+        function TryInteract() {
+            if (!currentTarget) return;
+
+            if (currentTarget.userData.isTransition) {
+                floorTransition(currentTarget.userData.targetFloor);
+                return;
+            }
+
+            if (currentTarget.userData.isDoor) {
+                currentTarget.userData.state = currentTarget.userData.state === 'closed' ? 'open' : 'closed';
+                return;
+            }
+
+            if (currentTarget.userData.isSwitch) {
+                currentTarget.userData.state = !currentTarget.userData.state;
+                const targetLights = scene.children.filter(c => c.userData && c.userData.roomSwitch === currentTarget.userData.id);
+                for (let l of targetLights) l.visible = currentTarget.userData.state;
+                return;
+            }
+
+            const task = tasks[currentTaskIndex];
+            if (!task) return;
+
+            if (currentTarget.userData.id === task.target) {
+                if (task.type === 'interact') {
+                    if (task.dialogue) {
+                        openDialogue(task.dialogue);
+                    } else if (task.id === 'finish') {
+                        triggerEnding();
+                    }
+                }
+            }
+        }
+
+        function openDialogue(dialogue) {
+            // Set flag BEFORE unlock so the unlock handler doesn't show pause menu
+            isOpeningDialogue = true;
+            controls.unlock();
+            isOpeningDialogue = false;
+            isPaused = false; // Make sure game is not paused during dialogue
+            uiPauseMenu.classList.add('hidden'); // Ensure pause menu is hidden
+            uiDialogue.classList.remove('hidden');
+            uiCrosshair.classList.add('hidden');
+
+            document.getElementById('dialogue-speaker').innerText = dialogue.speaker;
+            document.getElementById('dialogue-text').innerText = dialogue.text;
+            document.getElementById('btn-good').innerText = dialogue.good;
+            document.getElementById('btn-bad').innerText = dialogue.bad;
+        }
+
+        function completeCurrentTask() {
+            uiDialogue.classList.add('hidden');
+
+            environmentalToxicity += 0.25;
+            audioManager.updateAmbient(environmentalToxicity);
+
+            ambientLights.forEach(light => {
+                if (light.isHemisphereLight) {
+                    // Start from 1.2, fade to 0.2
+                    light.intensity = Math.max(0.2, 1.2 - (environmentalToxicity * 2.0));
+                    light.color.lerpColors(new THREE.Color(0xffffff), new THREE.Color(0xff8888), environmentalToxicity);
+                } else if (light.isPointLight) {
+                    light.intensity = Math.max(0, 0.8 - (environmentalToxicity * 0.7));
+                    light.color.setHex(0xffaaaa);
+                }
+            });
+
+            // Fog: start far (20,80) and close in dramatically
+            scene.fog.near = Math.max(0, 20 - environmentalToxicity * 20);
+            scene.fog.far = Math.max(8, 80 - environmentalToxicity * 70);
+            const startBg = new THREE.Color(0xd0d8e0);
+            const endBg = new THREE.Color(0x110000);
+            scene.fog.color.lerpColors(startBg, endBg, environmentalToxicity);
+            scene.background.lerpColors(startBg, endBg, environmentalToxicity);
+
+            currentTaskIndex++;
+            updateHUD();
+            // Reset time & velocity before re-locking to avoid huge delta spike that freezes character
+            velocity.set(0, 0, 0);
+            moveF = false; moveB = false; moveL = false; moveR = false;
+            setTimeout(() => {
+                prevTime = performance.now();
+                controls.lock();
+            }, 100);
+        }
+
+        function triggerEnding() {
+            controls.unlock();
+            uiHud.classList.add('hidden');
+            uiPrompt.classList.add('hidden');
+            uiCrosshair.classList.add('hidden');
+            document.getElementById('ending-screen').classList.remove('hidden');
+
+            setTimeout(() => {
+                document.getElementById('ending-text').style.opacity = 1;
+                audioManager.playChairFall();
+            }, 1000);
+        }
+
+        // ==========================================
+        // RENDER LOOP
+        // ==========================================
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (!inMenu && !isPaused && controls.isLocked) {
+                const time = performance.now();
+                const delta = (time - prevTime) / 1000;
+
+                for (let h of clockHands) h.rotation.z = -time * 0.001;
+
+                for (let i = 0; i < updatables.length; i++) {
+                    const grp = updatables[i];
+                    if (grp.userData && grp.userData.doorMesh) {
+                        const state = grp.userData.doorMesh.userData.state;
+                        const targetRot = state === 'open' ? Math.PI / 2 : 0;
+                        grp.rotation.y += (targetRot - grp.rotation.y) * 5 * delta;
+                        grp.userData.updateCollider();
+                    }
+                }
+
+                velocity.x -= velocity.x * 10.0 * delta;
+                velocity.z -= velocity.z * 10.0 * delta;
+
+                direction.z = Number(moveF) - Number(moveB);
+                direction.x = Number(moveR) - Number(moveL);
+                direction.normalize();
+
+                const speed = 40.0;
+                if (moveF || moveB) velocity.z -= direction.z * speed * delta;
+                if (moveL || moveR) velocity.x -= direction.x * speed * delta;
+
+                const curPos = controls.getObject().position;
+
+                // Escape hatch: if already inside a collider, allow free movement to get out
+                const alreadyStuck = checkCollision(new THREE.Vector3(curPos.x, curPos.y, curPos.z), 0.45);
+
+                let nextX = curPos.x - velocity.x * delta;
+                if (alreadyStuck || !checkCollision(new THREE.Vector3(nextX, curPos.y, curPos.z), 0.45)) {
+                    controls.moveRight(-velocity.x * delta);
+                } else {
+                    velocity.x = 0;
+                }
+
+                let nextZ = curPos.z - velocity.z * delta;
+                if (alreadyStuck || !checkCollision(new THREE.Vector3(curPos.x, curPos.y, nextZ), 0.45)) {
+                    controls.moveForward(-velocity.z * delta);
+                } else {
+                    velocity.z = 0;
+                }
+
+                if (Math.abs(velocity.x) > 1 || Math.abs(velocity.z) > 1) {
+                    audioManager.playFootstep();
+                }
+
+                const minY = (currentFloor === 1) ? 4.1 : 0.1;
+                const maxY = (currentFloor === 1) ? 38 : 58;
+
+                if (curPos.x < -38) curPos.x = -38;
+                if (curPos.x > 38) curPos.x = 38;
+                if (curPos.z < -18) curPos.z = -18;
+                if (curPos.z > maxY) curPos.z = maxY;
+
+
+                raycaster.setFromCamera(centerV, camera);
+                const intersects = raycaster.intersectObjects(interactables);
+
+                if (intersects.length > 0 && intersects[0].distance < 4) {
+                    if (currentTarget !== intersects[0].object) {
+                        currentTarget = intersects[0].object;
+                        uiPrompt.classList.remove('hidden');
+                        uiCrosshair.classList.add('active');
+
+                        if (tasks[currentTaskIndex] && tasks[currentTaskIndex].type === 'location' && currentTarget.userData.id === tasks[currentTaskIndex].target) {
+                            // Reset prevTime here so the next frame doesn't get a huge delta
+                            prevTime = performance.now();
+                            completeCurrentTask();
+                        }
+                    }
+                } else {
+                    currentTarget = null;
+                    uiPrompt.classList.add('hidden');
+                    uiCrosshair.classList.remove('active');
+                }
+
+                prevTime = time;
+            } else {
+                prevTime = performance.now();
+            }
+
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+
+</html>
